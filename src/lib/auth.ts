@@ -3,24 +3,80 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/argon2";
 import { nextCookies } from "better-auth/next-js";
+import { createAuthMiddleware, APIError } from "better-auth/api";
+import { normalizeName, getValidDomains } from "./utils";
+import { UserRole } from "@/generated/prisma/enums";
 
 export const auth = betterAuth({
-    database: prismaAdapter(prisma, {
-        provider: "postgresql", // or "mysql", "postgresql", ...etc
+  database: prismaAdapter(prisma, {
+    provider: "postgresql", // or "mysql", "postgresql", ...etc
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 6,
+    autoSignIn: false,
+    password: {
+      hash: hashPassword,
+      verify: verifyPassword,
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email") {
+        const email = String(ctx.body.email);
+        const domain = email.split("@")[1];
+
+        const VALID_DOMAINS = getValidDomains();
+        if (!VALID_DOMAINS.includes(domain)) {
+          throw new APIError("BAD_REQUEST", {
+            message: "Invalid domain. Please use a valid email.",
+          });
+        }
+
+        const name = normalizeName(ctx.body.name);
+
+        return {
+          context: {
+            ...ctx,
+            body: {
+              ...ctx.body,
+              name,
+            },
+          },
+        };
+      }
     }),
-    emailAndPassword: {
-        enabled: true,
-        minPasswordLength: 6,
-        autoSignIn: false,
-        password: {
-            hash: hashPassword,
-            verify: verifyPassword,
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const ADMIN_EMAILS = process.env.ADMIN_EMAILS?.split(";") ?? []
+          if (ADMIN_EMAILS.includes(user.email)) {
+            return { data: { ...user, role: UserRole.ADMIN}}
+          }
+          return { data: user }
         }
+      }
+    }
+  },
+  user: {
+    additionalFields: {
+      role: {
+        type: ["USER", "ADMIN"] as Array<UserRole>,
+        input: false,
+      },
     },
-    advanced: {
-        database: {
-            generateId: false,
-        }
+  },
+  session: {
+    expiresIn: 7 * 24 * 60 * 60,
+  },
+  advanced: {
+    database: {
+      generateId: false,
     },
-    plugins: [nextCookies()]
+  },
+  plugins: [nextCookies()],
 });
+
+export type ErrorCode = keyof typeof auth.$ERROR_CODES | "UNKNOWN";

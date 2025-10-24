@@ -22,7 +22,7 @@ export const LoginForm = () => {
       toast.error(error);
       setIsPending(false);
     } else {
-      toast.success("Registration success, Welcome on LearnZic");
+      toast.success("Login success, Welcome on LearnZic");
       router.push("/profile");
     }
   }
