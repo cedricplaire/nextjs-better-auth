@@ -14,7 +14,7 @@ export function normalizeName(name: string) {
 }
 
 export function getValidDomains() {
-  const domains = ["gmail.com", "yahoo.com", "outlook.com"];
+  const domains = ["gmail.com", "yahoo.com", "outlook.com", "free.fr", "sfr.fr", "minitel.net", "orange.fr", "bouygue.fr"];
 
   if (process.env.NODE_ENV === "development") {
     domains.push("example.com");
@@ -22,13 +22,3 @@ export function getValidDomains() {
 
   return domains;
 };
-
-/* export const VALID_DOMAINS = () => {
-  const domains = ["gmail.com", "yahoo.com", "outlook.com"];
-
-  if (process.env.NODE_ENV === "development") {
-    domains.push("example.com");
-  }
-
-  return domains;
-}; */

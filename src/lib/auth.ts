@@ -1,11 +1,13 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "@/lib/prisma";
+import { admin } from "better-auth/plugins";
 import { hashPassword, verifyPassword } from "@/lib/argon2";
 import { nextCookies } from "better-auth/next-js";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { normalizeName, getValidDomains } from "./utils";
 import { UserRole } from "@/generated/prisma/enums";
+import { ac, roles } from "@/lib/permissions"
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -19,6 +21,16 @@ export const auth = betterAuth({
       hash: hashPassword,
       verify: verifyPassword,
     },
+  },
+  socialProviders: {
+    google: {
+      clientId: String(process.env.GOOGLE_CLIENT_ID),
+      clientSecret: String(process.env.GOOGLE_CLIENT_SECRET)
+    },
+    github: {
+      clientId: String(process.env.GITHUB_ID),
+      clientSecret: String(process.env.GITHUB_SECRET)
+    }
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -76,7 +88,15 @@ export const auth = betterAuth({
       generateId: false,
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    nextCookies(),
+    admin({
+      defaultRole: UserRole.USER,
+      adminRoles: [UserRole.ADMIN],
+      ac, 
+      roles,
+    })
+  ],
 });
 
 export type ErrorCode = keyof typeof auth.$ERROR_CODES | "UNKNOWN";

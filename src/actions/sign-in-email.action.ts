@@ -19,7 +19,7 @@ export async function signInEmailAction(formData: FormData) {
             email,
             password,
         },
-        asResponse: true,
+        //asResponse: true,
     })
       return { error: null };
   } catch (err) {

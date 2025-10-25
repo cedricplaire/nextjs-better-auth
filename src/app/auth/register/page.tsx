@@ -1,22 +1,30 @@
 import { RegisterForm } from "@/components/register-form";
-import Link from "next/link"
+import Link from "next/link";
 import ReturnButton from "@/components/return-button";
+import SignInOAuthButton from "@/components/sign-in-oauth-button";
 
 export default function Page() {
-    return (
-        <div className="px-8 py-16 container mx-auto max-w-5xl space-y-8">
-            <div className="space-x-8">
-                <ReturnButton href="/" label="Home" />
-                <h1 className="text-3-xl font-bold">Register</h1>
-            </div>
+  return (
+    <div className="px-8 py-16 container mx-auto max-w-5xl space-y-8">
+      <div className="space-y-4">
+        <ReturnButton href="/" label="Home" />
+        <h1 className="text-3-xl font-bold">Register</h1>
+      </div>
 
-            <RegisterForm />
-            <p className="text-muted-foreground text-sm">
-                Already have an account ?{" "}
-                <Link href={"/auth/login"} className="hover:text-foreground">
-                    Login
-                </Link>
-            </p>
-        </div>
-    )
+      <div className="space-y-4">
+        <RegisterForm />
+        <p className="text-muted-foreground text-sm">
+          Already have an account ?{" "}
+          <Link href={"/auth/login"} className="hover:text-foreground">
+            Login
+          </Link>
+        </p>
+        <hr className="max-w-sm" />
+      </div>
+      <div className="flex flex-col max-w-sm gap-4">
+        <SignInOAuthButton signUp provider="google" />
+        <SignInOAuthButton signUp provider="github" />
+      </div>
+    </div>
+  );
 }

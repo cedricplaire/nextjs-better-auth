@@ -1,23 +1,55 @@
 import { DeleteUserButton, PlaceholderDeleteUserButton } from "@/components/delete-user-button";
 import ReturnButton from "@/components/return-button";
+import UserRoleSelect from "@/components/user-role-select";
+import { UserRole } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
-import prisma from "@/lib/prisma";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 export default async function Page() {
+  const headersList = await headers();
+
   const session = await auth.api.getSession({
-    headers: await headers(),
+    headers: headersList,
   });
+
   if (!session) redirect("/auth/login");
 
-  const users = await prisma.user.findMany({
+  if (session.user.role !== "ADMIN") {
+    return (
+      <div className="px-8 py-16 container mx-auto max-w-5xl space-y-8">
+        <div className="space-y-4">
+          <ReturnButton  href="/" label="Home" />
+
+          <h1 className="text-3xl font-bold">Admin Dashboard</h1>
+
+          <p className="p-2 rounded-md text-lg bg-red-600 text-white font-bold">
+            FORBIDDEN
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const { users } = await auth.api.listUsers({
+    headers: headersList,
+    query: {
+      sortBy: "name",
+    },
+  });
+
+  const sortedUsers = users.sort((a, b) => {
+    if (a.role === "ADMIN" && b.role !== "ADMIN") return -1;
+    if (a.role !== "ADMIN" && b.role === "ADMIN") return 1;
+    return 0;
+  });
+
+  /* const users = await prisma.user.findMany({
     orderBy: {
         name: "asc"
     }
-  });
+  }); */
 
-  if (session.user.role === "ADMIN") {
     return (
       <div className="px-8 py-16 container mx-auto max-w-5xl space-y-8">
         <div className="space-x-8">
@@ -39,12 +71,14 @@ export default async function Page() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
+              {sortedUsers.map((user) => (
                   <tr key={user.id} className="border-b text-sm text-left">
                     <td className="px-4 py-2">{user.id.slice(0, 8)}</td>
                     <td className="px-4 py-2">{user.name}</td>
                     <td className="px-4 py-2">{user.email}</td>
-                    <td className="px-4 py-2 text-center">{user.role}</td>
+                    <td className="px-4 py-2 text-center">
+                      <UserRoleSelect userId={user.id} role={user.role as UserRole} />
+                    </td>
                     <td className="px-4 py-2 text-center">
                       {user.role === "USER" ? (
                         <DeleteUserButton userId={user.id} />
@@ -53,11 +87,10 @@ export default async function Page() {
                       )}
                     </td>
                   </tr>
-                ))};
+                ))}
             </tbody>
           </table>
         </div>
       </div>
     );
-  }
 }
