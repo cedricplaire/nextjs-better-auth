@@ -44,12 +44,6 @@ export default async function Page() {
     return 0;
   });
 
-  /* const users = await prisma.user.findMany({
-    orderBy: {
-        name: "asc"
-    }
-  }); */
-
     return (
       <div className="px-8 py-16 container mx-auto max-w-5xl space-y-8">
         <div className="space-x-8">

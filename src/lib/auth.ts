@@ -1,7 +1,7 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "@/lib/prisma";
-import { admin } from "better-auth/plugins";
+import { admin, customSession, magicLink } from "better-auth/plugins";
 import { hashPassword, verifyPassword } from "@/lib/argon2";
 import { nextCookies } from "better-auth/next-js";
 import { createAuthMiddleware, APIError } from "better-auth/api";
@@ -9,8 +9,9 @@ import { normalizeName, getValidDomains } from "./utils";
 import { UserRole } from "@/generated/prisma/enums";
 import { ac, roles } from "@/lib/permissions"
 import { SendEmailAction } from "@/actions/send-email.action";
+import { normalize } from "path";
 
-export const auth = betterAuth({
+const options = {
   database: prismaAdapter(prisma, {
     provider: "postgresql", // or "mysql", "postgresql", ...etc
   }),
@@ -23,7 +24,7 @@ export const auth = betterAuth({
       verify: verifyPassword,
     },
     requireEmailVerification: true,
-    sendResetPassword: async({user, url}) => {
+    sendResetPassword: async ({ user, url }) => {
       await SendEmailAction({
         to: user.email,
         subject: "reset your password",
@@ -31,22 +32,22 @@ export const auth = betterAuth({
           description: "please click the link below to reset your password",
           link: url,
         },
-
-      })
-    }
+      });
+    },
   },
-  emailVerification : {
+  emailVerification: {
     sendOnSignUp: true,
     expiresIn: 60 * 60,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({user, url}) => {
-      const link = new URL(url)
-      link.searchParams.set("callbackURL", "/auth/verify")
+    sendVerificationEmail: async ({ user, url }) => {
+      const link = new URL(url);
+      link.searchParams.set("callbackURL", "/auth/verify");
       await SendEmailAction({
         to: user.email,
         subject: "Verify Your EMail Address",
         meta: {
-          description: "Please verify yur email address to complete registration",
+          description:
+            "Please verify yur email address to complete registration",
           //link: String(url)
           link: String(link),
         },
@@ -56,12 +57,12 @@ export const auth = betterAuth({
   socialProviders: {
     google: {
       clientId: String(process.env.GOOGLE_CLIENT_ID),
-      clientSecret: String(process.env.GOOGLE_CLIENT_SECRET)
+      clientSecret: String(process.env.GOOGLE_CLIENT_SECRET),
     },
     github: {
       clientId: String(process.env.GITHUB_ID),
-      clientSecret: String(process.env.GITHUB_SECRET)
-    }
+      clientSecret: String(process.env.GITHUB_SECRET),
+    },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -75,15 +76,35 @@ export const auth = betterAuth({
             message: "Invalid domain. Please use a valid email.",
           });
         }
-
         const name = normalizeName(ctx.body.name);
-
         return {
           context: {
             ...ctx,
             body: {
               ...ctx.body,
               name,
+            },
+          },
+        };
+      };
+      if (ctx.path === "/sign-in/magic-link") {
+        return {
+          context: {
+            ...ctx,
+            body: {
+              ...ctx.body, 
+              name: normalizeName(ctx.body.name)
+            },
+          }
+        }
+      };
+      if (ctx.path === "/update-user") {
+        return {
+          context: {
+            ...ctx,
+            body: {
+              ...ctx.body,
+              name: normalizeName(ctx.body.name)
             },
           },
         };
@@ -94,14 +115,14 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const ADMIN_EMAILS = process.env.ADMIN_EMAILS?.split(";") ?? []
+          const ADMIN_EMAILS = process.env.ADMIN_EMAILS?.split(";") ?? [];
           if (ADMIN_EMAILS.includes(user.email)) {
-            return { data: { ...user, role: UserRole.ADMIN}}
+            return { data: { ...user, role: UserRole.ADMIN } };
           }
-          return { data: user }
-        }
-      }
-    }
+          return { data: user };
+        },
+      },
+    },
   },
   user: {
     additionalFields: {
@@ -113,6 +134,10 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 7 * 24 * 60 * 60,
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60
+    },
   },
   advanced: {
     database: {
@@ -124,9 +149,56 @@ export const auth = betterAuth({
     admin({
       defaultRole: UserRole.USER,
       adminRoles: [UserRole.ADMIN],
-      ac, 
+      ac,
       roles,
+    }),
+    magicLink({
+      sendMagicLink: async ({email, url}) => {
+        await SendEmailAction({
+          to: email,
+          subject: "Magic Link Login",
+          meta: {
+            description: "Please click on the link below to log in",
+            link: url
+          },
+        })
+      }
     })
+  ],
+} satisfies BetterAuthOptions;
+
+export const auth = betterAuth({
+  ...options,
+  plugins: [
+    ...(options.plugins ?? []),
+    customSession(async ({ user, session }) => {
+      return {
+        session: {
+          id: session.id,
+          expiresAt: session.expiresAt,
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          token: session.token,
+          ipAddress: session.ipAddress,
+          userAgent: session.userAgent,
+          userId: session.userId,
+          impersonnatedBy: session.impersonatedBy,
+        },
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          image: user.image,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+          banned: user.banned,
+          banReason: user.banReason,
+          banExpires: user.banExpires,
+          role: user.role,
+          genre: "Utilisateur de LearnZic"
+        },
+      };
+    }, options),
   ],
 });
 
