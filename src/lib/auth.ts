@@ -8,6 +8,7 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 import { normalizeName, getValidDomains } from "./utils";
 import { UserRole } from "@/generated/prisma/enums";
 import { ac, roles } from "@/lib/permissions"
+import { SendEmailAction } from "@/actions/send-email.action";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -20,6 +21,36 @@ export const auth = betterAuth({
     password: {
       hash: hashPassword,
       verify: verifyPassword,
+    },
+    requireEmailVerification: true,
+    sendResetPassword: async({user, url}) => {
+      await SendEmailAction({
+        to: user.email,
+        subject: "reset your password",
+        meta: {
+          description: "please click the link below to reset your password",
+          link: url,
+        },
+
+      })
+    }
+  },
+  emailVerification : {
+    sendOnSignUp: true,
+    expiresIn: 60 * 60,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({user, url}) => {
+      const link = new URL(url)
+      link.searchParams.set("callbackURL", "/auth/verify")
+      await SendEmailAction({
+        to: user.email,
+        subject: "Verify Your EMail Address",
+        meta: {
+          description: "Please verify yur email address to complete registration",
+          //link: String(url)
+          link: String(link),
+        },
+      });
     },
   },
   socialProviders: {

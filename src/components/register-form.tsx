@@ -22,8 +22,8 @@ export const RegisterForm = () => {
             toast.error(error)
             setIsPending(false);
         } else {
-            toast.success("Registration success, Welcome on LearnZic")
-            router.push("/auth/login")
+            toast.success("Registration success, Verify your ymail")
+            router.push("/auth/register/success")
         }
     }
   return (
